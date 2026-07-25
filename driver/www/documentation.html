@@ -1,0 +1,41 @@
+<h1>Sony STR-DN840 Control4 Driver</h1>
+<p>IP control driver for the Sony STR-DN840 AV receiver. Communicates over the
+receiver's built-in UPnP/DLNA services (volume, mute, power status) and Sony's
+IRCC IR-over-IP service (power toggle, input switching, transport/nav
+buttons).</p>
+
+<h2>Setup</h2>
+<ol>
+	<li>Add this driver in Composer Pro and set <b>Receiver IP Address</b>
+		(use a DHCP reservation).</li>
+	<li>(Optional, enables input-name reporting/reliable input switching) On the
+		receiver, switch to the <b>HOME NETWORK</b> input, open the <b>Options</b>
+		menu, and enable registration of a new device. Then, in Composer Pro, run
+		the <b>Register with Receiver</b> action within a few seconds.</li>
+	<li>On the receiver, enable <b>Network Standby</b> under System Settings if
+		you want the driver to be able to power the receiver back on from a
+		fully-off state over the network.</li>
+</ol>
+
+<h2>Efficiency</h2>
+<p>Volume and mute changes are pushed to this driver instantly by the
+receiver itself (standard UPnP eventing) instead of being polled -- they stay
+in sync even when changed from the receiver's own remote or another app.
+Only power and input status are polled, since neither has any push
+mechanism on this receiver; the poll rate is configurable
+(<b>Status Poll Interval</b>).</p>
+
+<h2>Known limitations</h2>
+<ul>
+	<li>Power ON/OFF uses a toggle command with a status check beforehand --
+		there is no discrete power command on this model.</li>
+	<li>Input switching is done by stepping through the input list with the
+		front-panel "Function +/-" equivalent, since there's no discrete
+		"select input" command either. This requires the current input to be
+		known, which requires the CERS registration step above.</li>
+	<li>Surround-mode control is not implemented; only a Pure Direct toggle is
+		exposed.</li>
+</ul>
+
+<p>See <code>PROTOCOL.md</code> in the source repository for full protocol
+details and open questions.</p>

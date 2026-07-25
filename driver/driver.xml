@@ -1,0 +1,530 @@
+<devicedata>
+	<copyright>Copyright 2026. All rights reserved.</copyright>
+	<manufacturer>Sony</manufacturer>
+	<name>Sony STR-DN840</name>
+	<model>STR-DN840</model>
+	<creator>Joseph Telaak</creator>
+	<created>07/23/2026 00:00</created>
+	<modified>07/25/2026 02:43</modified>
+	<version>1</version>
+	<control>lua_gen</control>
+	<controlmethod>ip</controlmethod>
+	<driver>DriverWorks</driver>
+	<minimum_os_version>3.3.0</minimum_os_version>
+	<!-- Tuner and the two streaming sources (AirPlay, Bluetooth) are modeled
+	     as separate child proxies bound to this same receiver, confirmed
+	     structurally against a real certified driver (Denon AVR-X2100W,
+	     receiver_Denon_AVR-X2100W_serial_ip.c4i): proxy type is `media_player`
+	     (with underscore ; "mediaplayer" is not a real proxy type), and
+	     EVERY non-receiver proxy (Tuner included, not just the media_player
+	     ones) needs an explicit hidden "Proxy Output To RECEIVER [REQUIRED]"
+	     idautobind pair to actually get its audio into the receiver's own
+	     amplifier ; see the idautobind connection pairs below. Tuner's own
+	     AM/FM antenna connections are separate from this; those are its
+	     actual inputs, this pair is its output back into the receiver. -->
+	<proxies qty="4">
+		<proxy proxybindingid="5001" name="Receiver">receiver</proxy>
+		<proxy proxybindingid="5002" name="Tuner">tuner</proxy>
+		<proxy proxybindingid="5003" name="AirPlay">media_player</proxy>
+		<proxy proxybindingid="5004" name="Bluetooth">media_player</proxy>
+	</proxies>
+	<connections>
+		<!-- Proxy bindings themselves. One per <proxy> declared above, and
+		     listed first to match the certified Denon AVR-X2100W reference.
+		     These carry NO proxybindingid of their own (they ARE the proxy)
+		     and are NOT hidden; every other connection below points at one
+		     of these via its own proxybindingid attribute. -->
+		<connection>
+			<id>5001</id>
+			<facing>6</facing>
+			<connectionname>Receiver</connectionname>
+			<type>2</type>
+			<consumer>false</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>RECEIVER</classname></class>
+			</classes>
+		</connection>
+		<connection>
+			<id>5002</id>
+			<facing>6</facing>
+			<connectionname>Tuner</connectionname>
+			<type>2</type>
+			<consumer>false</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>TUNER</classname></class>
+			</classes>
+		</connection>
+		<connection>
+			<id>5003</id>
+			<facing>6</facing>
+			<connectionname>AirPlay</connectionname>
+			<type>2</type>
+			<consumer>false</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>MEDIA_PLAYER</classname></class>
+			</classes>
+		</connection>
+		<connection>
+			<id>5004</id>
+			<facing>6</facing>
+			<connectionname>Bluetooth</connectionname>
+			<type>2</type>
+			<consumer>false</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>MEDIA_PLAYER</classname></class>
+			</classes>
+		</connection>
+		<!-- Video-carrying inputs. Class lists (and which inputs get a video
+		     connection at all) are mirrored from receiver_Sony_DN840.c4i, a
+		     working legacy driver for this exact unit; a physical input can
+		     be wired as HDMI or composite depending on install, hence multiple
+		     <class> entries on some. -->
+		<connection proxybindingid="5001">
+			<id>1000</id>
+			<facing>6</facing>
+			<connectionname>BD</connectionname>
+			<type>5</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1001</id>
+			<facing>6</facing>
+			<connectionname>DVD</connectionname>
+			<type>5</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1002</id>
+			<facing>6</facing>
+			<connectionname>GAME</connectionname>
+			<type>5</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1003</id>
+			<facing>6</facing>
+			<connectionname>SAT/CATV</connectionname>
+			<type>5</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>COMPOSITE</classname></class>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1004</id>
+			<facing>6</facing>
+			<connectionname>VIDEO</connectionname>
+			<type>5</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>COMPOSITE</classname></class>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>1005</id>
+			<facing>6</facing>
+			<connectionname>SA-CD/CD</connectionname>
+			<type>5</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+
+		<!-- Audio inputs -->
+		<connection proxybindingid="5001">
+			<id>3003</id>
+			<facing>6</facing>
+			<connectionname>SAT/CATV</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<classes>
+				<class><classname>STEREO</classname></class>
+				<class><classname>DIGITAL_OPTICAL</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3004</id>
+			<facing>6</facing>
+			<connectionname>SA-CD/CD</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<classes>
+				<class><classname>DIGITAL_COAX</classname></class>
+				<class><classname>STEREO</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3005</id>
+			<facing>6</facing>
+			<connectionname>VIDEO</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<classes>
+				<class><classname>STEREO</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3006</id>
+			<facing>6</facing>
+			<connectionname>TV</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<classes>
+				<class><classname>DIGITAL_OPTICAL</classname></class>
+				<class><classname>STEREO</classname></class>
+			</classes>
+		</connection>
+		<!-- Main Zone output: video + audio provider pair, each with the
+		     Room-facing selection end-point Composer needs to offer it as a
+		     source in a room's video/audio picker (mirrors the pattern
+		     Control4's own generic receiver driver uses). -->
+		<connection proxybindingid="5001">
+			<id>2000</id>
+			<facing>6</facing>
+			<connectionname>Main Zone Video Out</connectionname>
+			<type>5</type>
+			<consumer>false</consumer>
+			<audiosource>true</audiosource>
+			<videosource>true</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>HDMI</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>4000</id>
+			<facing>6</facing>
+			<connectionname>Main Zone Audio Out</connectionname>
+			<type>6</type>
+			<consumer>false</consumer>
+			<audiosource>true</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<classes>
+				<class><classname>STEREO</classname></class>
+				<class><classname>SPEAKER</classname></class>
+			</classes>
+		</connection>
+		<!-- Single combined Room Selection connection (not split video/audio
+		     end-points) ; matches the real pattern confirmed in the Denon
+		     AVR-X2100W reference: one type-7 connection per zone carrying
+		     AUDIO_SELECTION + AUDIO_VOLUME + VIDEO_SELECTION together. -->
+		<connection proxybindingid="5001">
+			<id>7000</id>
+			<facing>6</facing>
+			<connectionname>Main Zone Room Selection</connectionname>
+			<type>7</type>
+			<consumer>false</consumer>
+			<audiosource>true</audiosource>
+			<videosource>true</videosource>
+			<linelevel>true</linelevel>
+			<classes>
+				<class><classname>AUDIO_SELECTION</classname></class>
+				<class><classname>AUDIO_VOLUME</classname></class>
+				<class><classname>VIDEO_SELECTION</classname></class>
+			</classes>
+		</connection>
+
+		<!-- Tuner proxy's own antenna inputs; NOT receiver connections.
+		     One physical TUNER input on this receiver, not separate FM/AM
+		     (confirmed via GET /cers/getSystemInformation, unauthenticated);
+		     AM/FM is a band toggle, modeled here as two antenna connections
+		     per Control4's own Tuner proxy convention (see e.g. the
+		     "AM/FM Tuner" proxy in Sony's own Jumpstart sample driver JSON).
+		     proxybindingid="5002" ties these to the Tuner proxy specifically,
+		     not the receiver. -->
+		<connection proxybindingid="5002">
+			<id>3007</id>
+			<facing>6</facing>
+			<connectionname>AM Antenna</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>RF_AM</classname></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5002">
+			<id>3008</id>
+			<facing>6</facing>
+			<connectionname>FM Antenna</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>false</linelevel>
+			<classes>
+				<class><classname>RF_FM</classname></class>
+			</classes>
+		</connection>
+
+		<!-- REQUIRED hidden audio auto-bind pairs: each non-receiver proxy's
+		     own output feeds a matching hidden receiver input via a shared
+		     idautobind value, so Composer wires them together automatically
+		     with no installer action needed. Confirmed pattern (including
+		     that Tuner needs one too, not just the media_player proxies)
+		     from receiver_Denon_AVR-X2100W_serial_ip.c4i. All audio-only ;
+		     none of Tuner/AirPlay/Bluetooth carry video on this receiver. -->
+		<connection proxybindingid="5002">
+			<id>4002</id>
+			<facing>6</facing>
+			<connectionname>Tuner Proxy Output To RECEIVER [REQUIRED]</connectionname>
+			<type>6</type>
+			<consumer>false</consumer>
+			<audiosource>true</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<idautobind>4002</idautobind>
+			<hidden>true</hidden>
+			<classes>
+				<class><classname>STEREO</classname><autobind>true</autobind></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3009</id>
+			<facing>6</facing>
+			<connectionname>Tuner</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<idautobind>4002</idautobind>
+			<hidden>true</hidden>
+			<classes>
+				<class><classname>STEREO</classname><autobind>true</autobind></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5003">
+			<id>4003</id>
+			<facing>6</facing>
+			<connectionname>AirPlay Proxy Output To RECEIVER [REQUIRED]</connectionname>
+			<type>6</type>
+			<consumer>false</consumer>
+			<audiosource>true</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<idautobind>4003</idautobind>
+			<hidden>true</hidden>
+			<classes>
+				<class><classname>STEREO</classname><autobind>true</autobind></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3010</id>
+			<facing>6</facing>
+			<connectionname>AirPlay</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<idautobind>4003</idautobind>
+			<hidden>true</hidden>
+			<classes>
+				<class><classname>STEREO</classname><autobind>true</autobind></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5004">
+			<id>4004</id>
+			<facing>6</facing>
+			<connectionname>Bluetooth Proxy Output To RECEIVER [REQUIRED]</connectionname>
+			<type>6</type>
+			<consumer>false</consumer>
+			<audiosource>true</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<idautobind>4004</idautobind>
+			<hidden>true</hidden>
+			<classes>
+				<class><classname>STEREO</classname><autobind>true</autobind></class>
+			</classes>
+		</connection>
+		<connection proxybindingid="5001">
+			<id>3011</id>
+			<facing>6</facing>
+			<connectionname>Bluetooth</connectionname>
+			<type>6</type>
+			<consumer>true</consumer>
+			<audiosource>false</audiosource>
+			<videosource>false</videosource>
+			<linelevel>true</linelevel>
+			<idautobind>4004</idautobind>
+			<hidden>true</hidden>
+			<classes>
+				<class><classname>STEREO</classname><autobind>true</autobind></class>
+			</classes>
+		</connection>
+
+	</connections>
+	<capabilities>
+		<can_switch>true</can_switch>
+		<can_switch_separately>false</can_switch_separately>
+		<can_upclass>true</can_upclass>
+		<can_downclass>true</can_downclass>
+		<has_discrete_volume_control>true</has_discrete_volume_control>
+		<has_discrete_mute_control>true</has_discrete_mute_control>
+		<has_toggle_mute_control>true</has_toggle_mute_control>
+		<has_up_down_volume_control>true</has_up_down_volume_control>
+		<!-- Without has_discrete_input_select, Composer greys out the input
+		     selector entirely. Both reference drivers for this class of device
+		     (the legacy Sony STR-DN840 c4i and the certified Denon
+		     AVR-X2100W) declare it true. It describes the driver's interface,
+		     not the wire protocol: Control4 sends one discrete SET_INPUT and
+		     StepToInput (05_ircc.lua) turns that into the right number of
+		     FunctionPlus/Minus presses, since the receiver itself has no
+		     discrete input command. -->
+		<has_discrete_input_select>true</has_discrete_input_select>
+		<has_toad_input_select>false</has_toad_input_select>
+		<video_consumer_count>6</video_consumer_count>
+		<video_provider_count>1</video_provider_count>
+		<audio_consumer_count>7</audio_consumer_count>
+		<audio_provider_count>1</audio_provider_count>
+	</capabilities>
+	<composer_categories>
+		<category>Audio/Video</category>
+	</composer_categories>
+	<search_types>
+		<type>c4:av_gen</type>
+	</search_types>
+	<config>
+		<script file="driver.lua"/>
+		<documentation file="www/documentation.html"/>
+		<actions>
+			<action>
+				<name>Register with Receiver</name>
+				<command>REGISTER_WITH_RECEIVER</command>
+			</action>
+			<action>
+				<name>Refresh Status</name>
+				<command>REFRESH_STATUS</command>
+			</action>
+			<action>
+				<name>Log Receiver Command List</name>
+				<command>DUMP_COMMAND_LIST</command>
+			</action>
+		</actions>
+		<properties>
+			<property>
+				<name>Driver Version</name>
+				<default/>
+				<type>STRING</type>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Receiver IP Address</name>
+				<type>STRING</type>
+				<default/>
+				<readonly>false</readonly>
+				<tooltip>The LAN IP address of the STR-DN840 (use a DHCP reservation).</tooltip>
+			</property>
+			<property>
+				<name>CERS Device Name</name>
+				<type>STRING</type>
+				<default>Control4</default>
+				<readonly>false</readonly>
+				<tooltip>Name this driver registers itself under with the receiver's CERS/Media Remote service.</tooltip>
+			</property>
+			<property>
+				<name>CERS Device ID</name>
+				<type>STRING</type>
+				<default/>
+				<readonly>false</readonly>
+				<tooltip>Identity this driver pairs under. Auto-filled on first start; leave it alone normally. The receiver keys the pairing to this exact string, so if you re-add the driver or move it to another controller, paste the previous value back here to keep the existing pairing instead of clearing the device on the receiver and pairing again. Clear it to force a new identity.</tooltip>
+			</property>
+			<property>
+				<name>Registration Status</name>
+				<type>STRING</type>
+				<default>Not Registered</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Power Status</name>
+				<type>STRING</type>
+				<default>Unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Current Input</name>
+				<type>STRING</type>
+				<default>Unknown</default>
+				<readonly>true</readonly>
+			</property>
+			<property>
+				<name>Status Poll Interval (Seconds)</name>
+				<type>RANGED_INTEGER</type>
+				<minimum>10</minimum>
+				<maximum>120</maximum>
+				<default>30</default>
+				<readonly>false</readonly>
+				<tooltip>Power and input have no push-event mechanism on this receiver, so they're polled. Volume/mute are NOT polled -- they use UPnP eventing (see PROTOCOL.md).</tooltip>
+			</property>
+			<property>
+				<name>Debug Mode</name>
+				<type>LIST</type>
+				<items>
+					<item>Off</item>
+					<item>On</item>
+				</items>
+				<default>Off</default>
+				<readonly>false</readonly>
+			</property>
+		</properties>
+	</config>
+</devicedata>

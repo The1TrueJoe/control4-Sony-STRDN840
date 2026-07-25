@@ -1,0 +1,11 @@
+# OS
+.DS_Store
+
+# Packaged drivers (build output)
+*.c4z
+
+# Generated Lua bundle (build output)
+driver/driver.lua
+
+# Local tools (cloned on demand by build.sh)
+tools/
