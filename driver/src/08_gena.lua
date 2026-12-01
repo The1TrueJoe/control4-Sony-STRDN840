@@ -56,6 +56,9 @@ local function HandleGenaSubscribeSuccess(headersOrErr, captureSid)
 end
 
 function GenaSubscribe()
+	if (not UsesNetwork()) then
+		return
+	end
 	if (not GENA_SERVER_ACTIVE or not GENA_SERVER_PORT) then
 		DebugLog('GenaSubscribe: callback server not ready yet')
 		return
@@ -148,7 +151,8 @@ local function TryParseBufferedRequest(handle)
 		return
 	end
 	local headerText = string.sub(buf, 1, headerEnd - 1)
-	local contentLength = tonumber(string.match(headerText, 'ontent%-[Ll]ength:%s*(%d+)')) or 0
+	-- The receiver sends "CONTENT-LENGTH" in capitals; header names are case-insensitive.
+	local contentLength = tonumber(string.match(string.lower(headerText), 'content%-length:%s*(%d+)')) or 0
 	local bodyStart = headerEnd + 4
 	local bodyReceived = #buf - bodyStart + 1
 	if (bodyReceived < contentLength) then
@@ -159,6 +163,7 @@ local function TryParseBufferedRequest(handle)
 
 	SafeCall(function()
 		C4:ServerSend(handle, 'HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+		C4:ServerCloseClient(handle)
 	end)
 
 	HandleGenaNotifyBody(body)
@@ -189,8 +194,13 @@ function OnServerDataIn(nHandle, strData, strclientAddress, strPort)
 end
 
 local function StartGenaServer()
+	if (GENA_SERVER_REQUESTED) then
+		return
+	end
+	GENA_SERVER_REQUESTED = true
 	local ok, err = C4:CreateServer(GENA_CALLBACK_PORT, '', false)
 	if (not ok) then
+		GENA_SERVER_REQUESTED = false
 		DebugLog('StartGenaServer: failed: ' .. tostring(err))
 	end
 end
@@ -206,5 +216,6 @@ local function StopGenaServer(bSkipNetwork)
 		SafeCall(function() C4:DestroyServer(GENA_SERVER_PORT) end)
 	end
 	GENA_SERVER_ACTIVE = false
+	GENA_SERVER_REQUESTED = false
 	GENA_SERVER_PORT = nil
 end

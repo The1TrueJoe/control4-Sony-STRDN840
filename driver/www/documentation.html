@@ -1,41 +1,45 @@
 <h1>Sony STR-DN840 Control4 Driver</h1>
-<p>IP control driver for the Sony STR-DN840 AV receiver. Communicates over the
-receiver's built-in UPnP/DLNA services (volume, mute, power status) and Sony's
-IRCC IR-over-IP service (power toggle, input switching, transport/nav
-buttons).</p>
+<p>Driver for the Sony STR-DN840 AV receiver over the network, an IR emitter,
+or both. Pick one with <b>Control Method</b>.</p>
+
+<h2>Control methods</h2>
+<ul>
+	<li><b>Network</b> (default): no emitter. Volume and mute are discrete and
+		pushed back instantly; power and the current input are read back. Inputs
+		are selected by stepping through the receiver's input list, because its
+		network service has no discrete input command.</li>
+	<li><b>IR</b>: no network. Wire an IR emitter from the controller to
+		<b>IR Sensor</b>. Inputs with their own remote button (BD, DVD, GAME,
+		SAT/CATV, VIDEO, TV, SA-CD/CD, Tuner) are discrete; others start from the
+		nearest of those and step. Nothing can be read back, so power, input and
+		mute are assumed from what the driver last sent, and setting an exact
+		volume level isn't possible (volume up/down works).</li>
+	<li><b>Network + IR</b>: power and inputs by IR (discrete, and power-on
+		works even when the receiver's network is asleep), volume, mute and
+		status over the network.</li>
+</ul>
 
 <h2>Setup</h2>
 <ol>
-	<li>Add this driver in Composer Pro and set <b>Receiver IP Address</b>
-		(use a DHCP reservation).</li>
-	<li>(Optional, enables input-name reporting/reliable input switching) On the
-		receiver, switch to the <b>HOME NETWORK</b> input, open the <b>Options</b>
-		menu, and enable registration of a new device. Then, in Composer Pro, run
-		the <b>Register with Receiver</b> action within a few seconds.</li>
-	<li>On the receiver, enable <b>Network Standby</b> under System Settings if
-		you want the driver to be able to power the receiver back on from a
-		fully-off state over the network.</li>
+	<li>Choose <b>Control Method</b>.</li>
+	<li>For Network or Network + IR, set <b>Receiver IP Address</b> (use a DHCP
+		reservation).</li>
+	<li>For IR or Network + IR, connect an IR output of the controller to
+		<b>IR Sensor</b> and place the emitter on the receiver's IR window.</li>
+	<li>With Network only, enable <b>Network Standby</b> on the receiver (System
+		Settings) so it can be turned on from standby.</li>
 </ol>
-
-<h2>Efficiency</h2>
-<p>Volume and mute changes are pushed to this driver instantly by the
-receiver itself (standard UPnP eventing) instead of being polled -- they stay
-in sync even when changed from the receiver's own remote or another app.
-Only power and input status are polled, since neither has any push
-mechanism on this receiver; the poll rate is configurable
-(<b>Status Poll Interval</b>).</p>
 
 <h2>Known limitations</h2>
 <ul>
-	<li>Power ON/OFF uses a toggle command with a status check beforehand --
-		there is no discrete power command on this model.</li>
-	<li>Input switching is done by stepping through the input list with the
-		front-panel "Function +/-" equivalent, since there's no discrete
-		"select input" command either. This requires the current input to be
-		known, which requires the CERS registration step above.</li>
-	<li>Surround-mode control is not implemented; only a Pure Direct toggle is
-		exposed.</li>
+	<li>Power is a toggle on this model. Network modes check the state first;
+		IR mode toggles against the state it last set, so if the receiver's own
+		remote turns it on or off, press its power button to match what Control4
+		shows (or use Network + IR, which checks first).</li>
+	<li>AirPlay can't be selected; the receiver switches to it when a stream
+		starts.</li>
+	<li>Surround modes aren't implemented, only Pure Direct.</li>
 </ul>
 
-<p>See <code>PROTOCOL.md</code> in the source repository for full protocol
+<p>See <code>PROTOCOL.md</code> in the source repository for protocol
 details and open questions.</p>

@@ -51,6 +51,9 @@ local function StartPolling()
 		STATUS_POLL_TIMER:Cancel()
 		STATUS_POLL_TIMER = nil
 	end
+	if (not UsesNetwork()) then
+		return
+	end
 	if (ResolveIpAddress() == nil) then
 		Log('StartPolling: no receiver address available yet, not starting (set the Receiver IP Address property)')
 		return

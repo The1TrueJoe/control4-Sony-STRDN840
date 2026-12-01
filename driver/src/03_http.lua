@@ -35,8 +35,13 @@ local function HttpRequest(method, port, path, headers, body, cb, timeoutSec)
 
 	local url = 'http://' .. ip .. ':' .. tostring(port) .. path
 	local transfer = C4:url()
+	ACTIVE_TRANSFERS[transfer] = true
 
 	transfer:OnDone(function(t, responses, errCode, errMsg)
+		ACTIVE_TRANSFERS[transfer] = nil
+		if (DRIVER_DESTROYING) then
+			return
+		end
 		if (errCode ~= 0) then
 			DebugLog('HTTP ' .. method .. ' ' .. url .. ' failed: ' .. tostring(errMsg))
 			if (cb) then
@@ -60,6 +65,15 @@ local function HttpRequest(method, port, path, headers, body, cb, timeoutSec)
 	else
 		transfer:Custom(url, method, body or '', headers or {})
 	end
+end
+
+-- Requests already in flight at teardown would otherwise call back into a
+-- destroyed Lua state; the guard above only stops new ones.
+local function CancelAllTransfers()
+	for transfer, _ in pairs(ACTIVE_TRANSFERS) do
+		SafeCall(function() transfer:Cancel() end)
+	end
+	ACTIVE_TRANSFERS = {}
 end
 
 local function HttpGet(port, path, headers, cb, timeoutSec)

@@ -653,6 +653,12 @@ below.
     `GenaUnsubscribe` takes a `bSkipNetwork` flag used by the teardown path.
     Dropping the polite UNSUBSCRIBE costs nothing: the receiver only grants a
     300s lease, so an abandoned subscription expires by itself.
+  - **Fourth fix: requests already in flight.** The guard above only stops
+    *new* requests; a poll started just before the delete still landed its
+    `OnDone` after teardown. `HttpRequest` now tracks every transfer,
+    `OnDriverDestroyed` cancels them all (`C4LuaUrl:Cancel()`), and `OnDone`
+    returns early once `DRIVER_DESTROYING` is set. `test/live_test.py` checks
+    it with real requests in flight.
   - Verified by assertion in the local harness (teardown now starts exactly
     zero new HTTP requests), but **not yet confirmed against real Director** --
     that needs another delete test.
@@ -791,3 +797,43 @@ below.
       but `STR_FunctionPlus`/`Minus` stepping math (`driver/src/05_ircc.lua`)
       will be wrong if a receiver ever lands on one of them, since their
       position in the cycle is a guess.
+
+## Fixed 2026-12-01 (found running the driver against the receiver in `test/live_test.py`)
+
+- **GENA notifications were all discarded.** The receiver sends
+  `CONTENT-LENGTH: 526`; the parser matched `ontent-[Ll]ength`, read 0, and
+  handed an empty body to the LastChange parser. Header names are now matched
+  case-insensitively. The callback connection is also closed after the 200.
+- **Tuner, AirPlay and Bluetooth couldn't be selected.** Director selects
+  them with `SET_INPUT` on the hidden receiver inputs 3009/3010/3011 (the
+  idautobind targets), which had no mapping. The proxies' own `ON` stepped to
+  `TUNER` and `AirPlay`, neither of which is a ring stop. Now 3009 = TUNER
+  (stays on AM if AM is selected, otherwise FM), 3011 = BLUETOOTH, and 3010 =
+  AirPlay presses nothing, since the receiver switches to AirPlay itself when
+  a stream starts. FM/AM/BLUETOOTH report 3009/3011 back.
+- **Output ids.** `INPUT_OUTPUT_CHANGED` names output 4000 for audio inputs
+  (3xxx) and 2000 for video inputs (1xxx); volume reports output 4000.
+  Unconfirmed against real Director.
+- **Discrete input codes re-checked** with the 20-bit SIRC fields split
+  correctly (7 command / 8 device / 5 extended bits, which is what IRCC's
+  base64 carries; the known `stop`/`muteon` codes only decode that way). Still
+  UPnP error 802 for both a 15-bit (DVD) and a 20-bit (BD) code, so stepping
+  stays.
+
+## IR control (Control Method "IR" / "Network + IR")
+
+IRCC codes are SIRC frames in a base64 wrapper: bytes 3, 7, 11 are format
+(1 = 12-bit, 2 = 15-bit, 3 = 20-bit), device, command; byte 6 is the 5-bit
+extension of a 20-bit code. Sent as IR, every IRCC code in this driver works
+the same way, and IR also carries the discrete input buttons IRCC rejects
+(802). `scripts/gen_ircodes.py` generates Pronto (carrier word 0x0067, 600 us
+unit spaces, 1200/600 us marks, 2400 us header, 45 ms frame) from the table;
+the patterns decode to the same bits as the legacy `.c4i`'s learned ones.
+
+The remote's tuner buttons are transport codes: PRESET_UP/DOWN = NEXT/PREV,
+TUNE_UP/DOWN = FF/FR. The Tuner proxy now sends these in every mode. Over
+IRCC they're accepted (200) but their effect on the tuner hasn't been
+watched.
+
+Not yet checked with a real emitter: the codes are from the legacy driver
+that was in use, but this driver's own IR path has only run in the harness.

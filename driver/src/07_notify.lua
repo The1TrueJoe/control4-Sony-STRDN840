@@ -12,7 +12,7 @@ end
 
 local function NotifyVolumeChanged(level)
 	DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' VOLUME_LEVEL_CHANGED LEVEL=' .. tostring(level))
-	C4:SendToProxy(BINDING_RECEIVER, 'VOLUME_LEVEL_CHANGED', { LEVEL = level, OUTPUT = OUTPUT_VIDEO_BINDING_ID }, 'NOTIFY')
+	C4:SendToProxy(BINDING_RECEIVER, 'VOLUME_LEVEL_CHANGED', { LEVEL = level, OUTPUT = OUTPUT_AUDIO_BINDING_ID }, 'NOTIFY')
 end
 
 local function NotifyMuteChanged(muteOn)
@@ -26,6 +26,8 @@ local function NotifyInputChanged(inputName)
 		DebugLog('NotifyInputChanged: "' .. tostring(inputName) .. '" has no known binding id, not sent')
 		return
 	end
-	DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' INPUT_OUTPUT_CHANGED InputBindingID=' .. bindingId)
-	C4:SendToProxy(BINDING_RECEIVER, 'INPUT_OUTPUT_CHANGED', { InputBindingID = bindingId, OutputBindingID = OUTPUT_VIDEO_BINDING_ID }, 'NOTIFY')
+	-- Video inputs are 1000-1099, audio inputs 3000-3099 (receiver proxy docs).
+	local outputId = (bindingId < 3000) and OUTPUT_VIDEO_BINDING_ID or OUTPUT_AUDIO_BINDING_ID
+	DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' INPUT_OUTPUT_CHANGED InputBindingID=' .. bindingId .. ' OutputBindingID=' .. outputId)
+	C4:SendToProxy(BINDING_RECEIVER, 'INPUT_OUTPUT_CHANGED', { InputBindingID = bindingId, OutputBindingID = outputId }, 'NOTIFY')
 end

@@ -3,6 +3,7 @@
 function OnDriverInit(driverInitType)
 	Log('OnDriverInit (' .. tostring(driverInitType) .. '), version ' .. DRIVER_VERSION)
 	DRIVER_DESTROYING = false
+	LATE_INIT_DONE = false
 	CERS_REGISTERED = false
 	CERS_REGISTER_IN_PROGRESS = false
 	LAST_KNOWN_POWER = nil
@@ -11,6 +12,7 @@ function OnDriverInit(driverInitType)
 	LAST_KNOWN_INPUT = nil
 	GENA_SID = nil
 	GENA_SERVER_ACTIVE = false
+	GENA_SERVER_REQUESTED = false
 	GENA_NOTIFY_BUFFERS = {}
 
 	UpdateDriverProperty('Driver Version', DRIVER_VERSION)
@@ -30,8 +32,12 @@ function OnDriverLateInit(driverInitType)
 	-- real registration state against the receiver, so a pairing that is
 	-- still valid reports itself without any manual step.
 	EnsureCersDeviceId()
-	StartGenaServer()
-	StartPolling()
+	if (CONTROL_METHOD == 'IR') then
+		local remembered = SafeCall(function() return C4:PersistGetValue('IR_POWER') end)
+		LAST_KNOWN_POWER = (remembered == 'on')
+	end
+	LATE_INIT_DONE = true
+	ApplyControlMethod()
 end
 
 -- Teardown must not start any new network I/O; see the DRIVER_DESTROYING
@@ -39,6 +45,7 @@ end
 -- tries to chain another request stops here, then release resources.
 function OnDriverDestroyed(driverInitType)
 	DRIVER_DESTROYING = true
+	CancelAllTransfers()
 	StopPolling()
 	StopGenaServer(true)
 	StopVolumeRamp()

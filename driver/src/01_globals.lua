@@ -14,6 +14,30 @@ local BINDING_TUNER = 5002
 local BINDING_AIRPLAY = 5003
 local BINDING_BLUETOOTH = 5004
 local OUTPUT_VIDEO_BINDING_ID = 2000
+local OUTPUT_AUDIO_BINDING_ID = 4000
+
+-- Hidden receiver inputs fed by the Tuner/AirPlay/Bluetooth proxies'
+-- idautobind outputs (driver.xml). Selecting one of those sources in a room
+-- arrives as SET_INPUT on the receiver proxy with one of these ids.
+local BINDING_TUNER_IN = 3009
+local BINDING_AIRPLAY_IN = 3010
+local BINDING_BLUETOOTH_IN = 3011
+
+-- IR emitter connection (driver.xml), used when Control Method includes IR.
+local IR_BINDING = 1
+
+-- Inputs the remote has a discrete IR button for (the network IRCC service
+-- rejects these codes; see PROTOCOL.md "Input control").
+local IR_INPUT_CODES = {
+	['BD'] = 'INPUT_BD',
+	['DVD'] = 'INPUT_DVD',
+	['GAME'] = 'INPUT_GAME',
+	['SAT/CATV'] = 'INPUT_SAT_CATV',
+	['VIDEO'] = 'INPUT_VIDEO',
+	['TV'] = 'INPUT_TV',
+	['SA-CD/CD'] = 'INPUT_SA_CD_CD',
+	['TUNER'] = 'INPUT_TUNER',
+}
 
 -- Fixed for this hardware -- not exposed as properties, one less thing to
 -- configure.
@@ -25,10 +49,9 @@ local CERS_PORT = 50001
 -- that can carry more than one connector type get both a video and an audio
 -- connection; both legs resolve to the same Sony input name below, since
 -- Control4 may address either one depending on how the room binds it.
--- TUNER/AirPlay/BLUETOOTH are deliberately absent here -- they're not
--- receiver connections (see above), so SET_INPUT on the receiver proxy can't
--- target them; they're switched to via their own proxy's ON command instead
--- (see 10_proxy.lua).
+-- 3009-3011 are the hidden inputs the Tuner/AirPlay/Bluetooth proxies feed;
+-- Director selects them with SET_INPUT like any other input. 'TUNER' and
+-- 'AirPlay' aren't step-ring names: StepToInput resolves them (05_ircc.lua).
 local INPUT_BINDING_TO_NAME = {
 	[1000] = 'BD',
 	[1001] = 'DVD',
@@ -40,6 +63,9 @@ local INPUT_BINDING_TO_NAME = {
 	[1005] = 'SA-CD/CD',
 	[3004] = 'SA-CD/CD',
 	[3006] = 'TV',
+	[3009] = 'TUNER',
+	[3010] = 'AirPlay',
+	[3011] = 'BLUETOOTH',
 }
 
 -- Preferred (video, if it has one, else audio) binding id per input name --
@@ -53,6 +79,9 @@ local INPUT_NAME_TO_BINDING = {
 	['VIDEO'] = 1004,
 	['SA-CD/CD'] = 1005,
 	['TV'] = 3006,
+	['FM'] = 3009,
+	['AM'] = 3009,
+	['BLUETOOTH'] = 3011,
 }
 
 -- The ACTUAL STR_FunctionPlus/Minus cycle order, measured live by stepping
@@ -159,6 +188,7 @@ local GENA_REQUESTED_TIMEOUT_SEC = 1800
 local GENA_RENEW_MARGIN_SEC = 60
 
 -- Property-derived config (populated by ApplyProperty(), see properties module).
+local CONTROL_METHOD = 'Network' -- 'Network' | 'IR' | 'Network + IR'
 local IP_ADDRESS = ''
 local CERS_DEVICE_NAME = 'Control4'
 local CERS_DEVICE_ID = ''
@@ -167,9 +197,12 @@ local DEBUGPRINT = false
 
 -- Runtime state.
 local DRIVER_DESTROYING = false
+local LATE_INIT_DONE = false
+local ACTIVE_TRANSFERS = {} -- in-flight C4:url() transfers, cancelled on teardown
 local STATUS_POLL_TIMER = nil
 local INPUT_STEP_TIMER = nil
 local VOL_RAMP_TIMER = nil
+local IR_RAMP_CODE = nil -- IR code id being held by SendIRStart, if any
 
 local LAST_KNOWN_POWER = nil -- true/false/nil (unknown)
 local LAST_KNOWN_VOLUME = nil
@@ -181,6 +214,7 @@ local CERS_REGISTER_IN_PROGRESS = false
 -- GENA subscription runtime state.
 local GENA_SERVER_PORT = nil
 local GENA_SERVER_ACTIVE = false
+local GENA_SERVER_REQUESTED = false
 local GENA_SID = nil
 local GENA_RENEW_TIMER = nil
 local GENA_NOTIFY_BUFFERS = {} -- per-connection-handle partial HTTP request buffers

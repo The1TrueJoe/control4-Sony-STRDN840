@@ -1,8 +1,16 @@
 # control4-Sony-STRDN840
 
-Control4 DriverWorks IP driver for the Sony STR-DN840 AV receiver. Pure
-network control -- no IR emitter, no HDMI-CEC. Talks directly to the
-receiver's own UPnP/DLNA services and Sony's IRCC IR-over-IP service.
+Control4 DriverWorks driver for the Sony STR-DN840 AV receiver, over the
+network, an IR emitter, or both (the **Control Method** property). On the
+network it talks to the receiver's own UPnP/DLNA services and Sony's IRCC
+IR-over-IP service; over IR it sends the same remote's codes out of a
+controller IR port.
+
+| Control Method | Needs | Power | Inputs | Volume/mute | Feedback |
+|---|---|---|---|---|---|
+| Network (default) | IP address | toggle after a status check | stepped, closed-loop | discrete, pushed back | power, input, volume, mute |
+| IR | emitter on **IR Sensor** | toggle against the last state it set | discrete for BD, DVD, GAME, SAT/CATV, VIDEO, TV, SA-CD/CD, Tuner; others anchor on the nearest of those and step | up/down and held ramps, discrete mute; no exact level | none (assumed) |
+| Network + IR | both | IR toggle after a network status check (works from full standby) | discrete by IR where there's a button, else stepped over the network | network | as Network |
 
 See [PROTOCOL.md](PROTOCOL.md) for the full reverse-engineered protocol
 reference (endpoints, SOAP bodies, IRCC codes, open questions).
@@ -60,7 +68,9 @@ than any custom networking.
 1. Build the package (or download the release artifact -- see **Building**).
 2. Copy `sony_strdn840.c4z` to Composer Pro's driver folder and add it to the
    room with the receiver.
-3. Set **Receiver IP Address** (use a DHCP reservation).
+3. Pick **Control Method**. For Network or Network + IR set **Receiver IP
+   Address** (use a DHCP reservation); for IR or Network + IR connect a
+   controller IR output to **IR Sensor**.
 4. *(Optional, enables input-name reporting)*: on the receiver, switch to
    the **HOME NETWORK** input, open the **Options** menu, and enable pairing
    of a new device. Then run the **Register with Receiver** action in
@@ -76,7 +86,8 @@ than any custom networking.
 
 | Property | Purpose |
 |---|---|
-| Receiver IP Address | Required. |
+| Control Method | Network, IR, or Network + IR (see the table above). |
+| Receiver IP Address | Required unless Control Method is IR. |
 | CERS Device Name / CERS Device ID | Identity used for CERS pairing. |
 | Registration Status / Power Status / Current Input | Read-only diagnostics. |
 | Status Poll Interval (Seconds) | Power/input poll rate; volume/mute aren't polled at all (see Efficiency). |
@@ -100,6 +111,27 @@ Requires Python 3, `luac`, and `git` (the packager is cloned on first run).
 GitHub Actions (`.github/workflows/build.yml`) does the same on every push and
 attaches the `.c4z` to GitHub releases.
 
+## IR codes
+
+`scripts/gen_ircodes.py` holds one table of Sony SIRC values (device,
+command, bit length) and generates both the `<irsection>` in `driver.xml` and
+`driver/src/01b_ircodes.lua`. IRCC codes are the same SIRC values in a base64
+wrapper, so the table also matches every IRCC code the driver sends. The
+generated Pronto patterns decode to the same bits as the legacy driver's
+learned ones. Edit the table, run the script, commit both outputs.
+
+## Testing
+
+`test/live_test.py` runs the built-in driver against a real receiver in
+[control4-test-harness](https://github.com/The1TrueJoe/control4-test-harness)'s
+mock Director: status, GENA push, source selection and teardown. Button
+presses are recorded rather than sent unless you pass `--send-ircc`.
+
+```bash
+pip install lupa cryptography
+python3 test/live_test.py --harness ../control4-test-harness --ip <receiver> --me <this computer's LAN address>
+```
+
 ## Known limitations / open questions
 
 - The `X_GetStatus` power-status code mapping (`801` = on, everything else
@@ -112,13 +144,10 @@ attaches the `.c4z` to GitHub releases.
   driver now logs that raw body once, unconditionally, the moment
   registration is first confirmed, specifically to fix this against real
   data. See PROTOCOL.md "Open questions" for the evidence trail.
-- **Deleting the driver from a Composer project crashes Director.** Still
-  open. A missing `C4:DestroyServer()` call (to release the GENA
-  notify-callback socket, `driver/src/08_gena.lua`) was found and fixed but
-  did not resolve it. Current leading suspect, now also fixed and awaiting
-  retest: 13 connections carried no `proxybindingid`, so they had no owning
-  proxy for Director to resolve while tearing the device down. See
-  PROTOCOL.md "Open questions".
+- **Deleting the driver from a Composer project crashed Director.** Four
+  causes fixed so far; the last two (no new requests during teardown, and
+  cancelling requests already in flight) are checked in the harness but not
+  yet against real Director. See PROTOCOL.md "Open questions".
 - Input switching works regardless of CERS state -- `driver/src/05_ircc.lua`'s
   `StepToInput` assumes `BD` (this receiver's documented default input) as
   the starting point the first time it's asked to switch after driver
@@ -127,8 +156,10 @@ attaches the `.c4z` to GitHub releases.
   SDK docs, not confirmed live; the driver logs the full parameter table with
   **Debug Mode** on for easy correction.
 - Surround mode is not implemented, only a Pure Direct toggle.
-- GENA subscription renewal is confirmed live via raw HTTP but hasn't been
-  exercised inside an actual Composer Pro project yet.
+- GENA eventing works end to end through the driver's own parser
+  (`test/live_test.py`); it had been silently dropping every notification
+  because the receiver sends `CONTENT-LENGTH` in capitals. Renewal inside a
+  real Composer project is still untested.
 
 See [PROTOCOL.md](PROTOCOL.md) for details on all of the above.
 
@@ -141,6 +172,8 @@ connection type/binding-ID/class conventions (an input can be wired HDMI or
 composite depending on install, hence multiple `<class>` entries on some;
 paired video+audio connections; a Room-facing end-point per output;
 an explicit proxy connection), adapted to the current DriverWorks XML schema.
+**IR Sensor** (id 1, `IR_OUT`) has the same id as the legacy driver's, so
+replacing that driver with this one keeps the emitter wiring.
 USB/HOME NETWORK/SEN aren't exposed as connections (not in the source `.c4i`
 either) but are still accounted for in `INPUT_ORDER`
 (`driver/src/01_globals.lua`) since the receiver's physical input-cycling

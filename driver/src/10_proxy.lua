@@ -45,7 +45,14 @@ local function HandleSetInput(tParams)
 	end
 	StepToInput(inputName, function(ok, err)
 		if (ok) then
-			NotifyInputChanged(inputName)
+			-- Report the binding Director asked for: 'TUNER' and 'AirPlay'
+			-- have no INPUT_NAME_TO_BINDING entry of their own.
+			C4:SendToProxy(BINDING_RECEIVER, 'INPUT_OUTPUT_CHANGED', {
+				InputBindingID = bindingId,
+				OutputBindingID = (bindingId < 3000) and OUTPUT_VIDEO_BINDING_ID or OUTPUT_AUDIO_BINDING_ID,
+			}, 'NOTIFY')
+		else
+			Log('SET_INPUT ' .. tostring(inputName) .. ' failed: ' .. tostring(err))
 		end
 	end)
 end
@@ -56,6 +63,11 @@ end
 local VOLUME_STEP = 2
 
 local function StepVolume(delta)
+	if (CONTROL_METHOD == 'IR') then
+		-- One remote press; the level isn't known in IR mode, so nothing to report.
+		SendIRByName((delta > 0) and 'VOLUME_UP' or 'VOLUME_DOWN')
+		return
+	end
 	GetVolume(function(vol)
 		if (vol == nil) then
 			return
@@ -75,10 +87,20 @@ local function StopVolumeRamp()
 		VOL_RAMP_TIMER:Cancel()
 		VOL_RAMP_TIMER = nil
 	end
+	if (IR_RAMP_CODE) then
+		C4:SendIRStop(BINDING_RECEIVER, IR_BINDING, IR_RAMP_CODE)
+		IR_RAMP_CODE = nil
+	end
 end
 
 local function StartVolumeRamp(delta)
 	StopVolumeRamp()
+	if (CONTROL_METHOD == 'IR') then
+		-- Held like the remote's button until STOP_VOL_*; Director repeats it.
+		IR_RAMP_CODE = IR_CODE_IDS[(delta > 0) and 'VOLUME_UP' or 'VOLUME_DOWN']
+		C4:SendIRStart(BINDING_RECEIVER, IR_BINDING, IR_RAMP_CODE)
+		return
+	end
 	VOL_RAMP_TIMER = C4:SetTimer(400, function(timer, skips)
 		StepVolume(delta)
 	end, true)
@@ -91,13 +113,22 @@ end
 -- not IP/IRCC codes -- unlike volume, these haven't been tested live at all,
 -- so rather than repeat the volume-code mistake, they're left unimplemented
 -- and logged instead of guessing).
+-- The remote's tuning/preset buttons are the same codes as its transport
+-- keys (decoded from the legacy IR driver: PRESET_UP = NEXT, TUNE_UP = FF).
+local TUNER_BUTTONS = {
+	TUNE_UP = 'FAST_FORWARD',
+	TUNE_DOWN = 'FAST_REWIND',
+	PRESET_UP = 'NEXT',
+	PRESET_DOWN = 'PREV',
+}
+
 local function HandleTunerCommand(strCommand, tParams)
 	if (strCommand == 'ON') then
 		StepToInput('TUNER', function(ok) if (ok) then C4:SendToProxy(BINDING_TUNER, 'ON', {}, 'NOTIFY') end end)
 	elseif (strCommand == 'OFF') then
 		C4:SendToProxy(BINDING_TUNER, 'OFF', {}, 'NOTIFY')
-	elseif (strCommand == 'TUNE_UP' or strCommand == 'TUNE_DOWN' or strCommand == 'PRESET_UP' or strCommand == 'PRESET_DOWN') then
-		DebugLog('Tuner: ' .. strCommand .. ' has no confirmed IRCC code yet, not sent (see PROTOCOL.md)')
+	elseif (TUNER_BUTTONS[strCommand]) then
+		SendButton(TUNER_BUTTONS[strCommand])
 	else
 		DebugLog('ReceivedFromProxy(tuner): unhandled command ' .. tostring(strCommand))
 	end
@@ -112,16 +143,39 @@ local function HandleMediaPlayerCommand(idBinding, sonyInputName, strCommand)
 	if (strCommand == 'ON') then
 		StepToInput(sonyInputName, function(ok) if (ok) then C4:SendToProxy(idBinding, 'ONLINE_STATUS_CHANGED', { ['online status'] = 'true' }, 'NOTIFY') end end)
 	elseif (strCommand == 'PLAY') then
-		SendIRCCByName('PLAY')
+		SendButton('PLAY')
 	elseif (strCommand == 'PAUSE') then
-		SendIRCCByName('PAUSE')
+		SendButton('PAUSE')
 	elseif (strCommand == 'STOP') then
-		SendIRCCByName('STOP')
+		SendButton('STOP')
 	elseif (strCommand == 'PLAYPAUSE') then
-		SendIRCCByName('PLAY')
+		SendButton('PLAY')
 	else
 		DebugLog('ReceivedFromProxy(mediaplayer): unhandled command ' .. tostring(strCommand))
 	end
+end
+
+-- Mute and discrete volume when there's no network. Returns true if handled.
+function HandleIrOnlyAudio(strCommand, tParams)
+	if (strCommand == 'MUTE_ON' or strCommand == 'MUTE_OFF') then
+		local on = (strCommand == 'MUTE_ON')
+		SendIRByName(on and 'MUTE_ON' or 'MUTE_OFF')
+		LAST_KNOWN_MUTE = on
+		NotifyMuteChanged(on)
+		return true
+	elseif (strCommand == 'MUTE_TOGGLE') then
+		SendIRByName('MUTE_TOGGLE')
+		if (LAST_KNOWN_MUTE ~= nil) then
+			LAST_KNOWN_MUTE = not LAST_KNOWN_MUTE
+			NotifyMuteChanged(LAST_KNOWN_MUTE)
+		end
+		return true
+	elseif (strCommand == 'SET_VOLUME_LEVEL') then
+		-- A level needs the current one to count presses from; IR can't read it.
+		Log('SET_VOLUME_LEVEL needs the network (Control Method "Network" or "Network + IR"); use volume up/down in IR mode')
+		return true
+	end
+	return false
 end
 
 function ReceivedFromProxy(idBinding, strCommand, tParams)
@@ -145,6 +199,8 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 		SetPower(true, function(ok) if (ok) then NotifyPowerChanged(true) end end)
 	elseif (strCommand == 'OFF') then
 		SetPower(false, function(ok) if (ok) then NotifyPowerChanged(false) end end)
+	elseif (CONTROL_METHOD == 'IR' and HandleIrOnlyAudio(strCommand, tParams)) then
+		return
 	elseif (strCommand == 'MUTE_ON') then
 		SetMute(true, function(ok) if (ok) then LAST_KNOWN_MUTE = true; NotifyMuteChanged(true) end end)
 	elseif (strCommand == 'MUTE_OFF') then
@@ -175,7 +231,7 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 	elseif (strCommand == 'SET_INPUT' or strCommand == 'SET_OUTPUT_INPUT' or strCommand == 'CONNECT_OUTPUT') then
 		HandleSetInput(tParams)
 	elseif (strCommand == 'PURE_DIRECT' or strCommand == 'DISCRETE_ON_SURROUND') then
-		SendIRCCByName('PURE_DIRECT')
+		SendButton('PURE_DIRECT')
 	else
 		DebugLog('ReceivedFromProxy: unhandled command ' .. tostring(strCommand))
 	end
