@@ -22,8 +22,8 @@ reference (endpoints, SOAP bodies, IRCC codes, open questions).
 | Volume get/set | `RenderingControl` SOAP (`GetVolume`/`SetVolume`) | No |
 | Mute get/set | `RenderingControl` SOAP (`GetMute`/`SetMute`) | No |
 | Volume/mute change notifications | **UPnP GENA eventing** (push, not polled) | No |
-| Power status | `IRCC` SOAP (`X_GetStatus`) | No |
-| Power on/off | `IRCC` toggle command + status check | No |
+| Power status | **UPnP `AVTransport` `GetPositionInfo`** (empty = standby) | No |
+| Power on/off | toggle (IRCC, or IR in Network + IR) after a status check | No |
 | Input switching | `IRCC` `STR_FunctionPlus`/`Minus` stepping (closed-loop) | No |
 | Current input name | **UPnP `AVTransport` `GetPositionInfo`** | No |
 
@@ -134,8 +134,9 @@ python3 test/live_test.py --harness ../control4-test-harness --ip <receiver> --m
 
 ## Known limitations / open questions
 
-- The `X_GetStatus` power-status code mapping (`801` = on, everything else
-  assumed off) hasn't been confirmed against a real power-off test yet.
+- Power status can't come from `X_GetStatus`: it answers `801` on and in
+  standby. The driver reads AVTransport instead (standby = no source), so
+  sitting idle on HOME NETWORK also reads as off.
 - **CERS registration now works** -- root cause was a `deviceId` prefix
   mismatch (see "What works" above). `Current Input` reporting is still not
   reliable, though: `ParseCersCurrentInput` (`driver/src/06_cers.lua`) is a
@@ -152,9 +153,10 @@ python3 test/live_test.py --harness ../control4-test-harness --ip <receiver> --m
   `StepToInput` assumes `BD` (this receiver's documented default input) as
   the starting point the first time it's asked to switch after driver
   startup, then tracks accurately from there.
-- `SET_INPUT`/`SET_OUTPUT_INPUT` proxy parameter key names are inferred from
-  SDK docs, not confirmed live; the driver logs the full parameter table with
-  **Debug Mode** on for easy correction.
+- Director sends `SET_INPUT` as `INPUT`/`OUTPUT` (confirmed live), and takes
+  `INPUT_OUTPUT_CHANGED` back with the same keys. Room-level volume and mute
+  read back correctly; the receiver proxy's own per-output volume variables
+  stay 0, cause unknown.
 - Surround mode is not implemented, only a Pure Direct toggle.
 - GENA eventing works end to end through the driver's own parser
   (`test/live_test.py`); it had been silently dropping every notification

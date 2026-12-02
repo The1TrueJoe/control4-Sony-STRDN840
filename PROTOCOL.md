@@ -729,10 +729,30 @@ below.
       Same non-answering behaviour as `/cers/register`. This is the endpoint
       that would confirm whether discrete input IRCC codes exist, so the
       discrete-input question above is still open.
-- [ ] Confirm `X_GetStatus` `CurrentStatus` code for OFF/standby (currently
-      assumed to be anything other than `801`).
-- [ ] Confirm receiver stays reachable on the network while powered off
-      (Network Standby setting).
+- [x] **`X_GetStatus` can't tell on from standby: `801` both ways** (checked
+      2026-12-01 with the receiver confirmed off in person). Power now comes
+      from AVTransport, compared on and in standby:
+
+      | call | on | standby |
+      |---|---|---|
+      | `GetTransportInfo` CurrentTransportState | `PLAYING` | `NO_MEDIA_PRESENT` |
+      | `GetPositionInfo` TrackURI | `file://AudioIn` (title GAME) | empty |
+      | `GetCurrentTransportActions` | `Stop,Play` | empty |
+      | `X_GetStatus`, `GetVolume`, `GetMute` | answer | answer the same |
+
+      Idle HOME NETWORK also has an empty TrackURI, so it reads as standby.
+      Verified through real Director: OFF toggles and the proxy shows off;
+      ON from standby reads standby, toggles, and the receiver comes up.
+- [x] **The receiver stays reachable in standby** (Network Standby on here):
+      every UPnP call answers. A `SetVolume` over the network appears to wake it
+      (it came on 5 s after one, nobody at the remote).
+- [x] **Proxy notification keys, from real Director traffic:** `SET_INPUT`
+      arrives as `INPUT`/`OUTPUT` (once for 2000, once for 7000), plus
+      `CONNECT_OUTPUT` and `GET_IS_MUTED`. `INPUT_OUTPUT_CHANGED` with
+      `INPUT`/`OUTPUT` moves the proxy's `CURRENT_OUTPUT_*_INPUT` variables
+      (the old `InputBindingID` keys were ignored). Room `CURRENT_VOLUME` and
+      `IS_MUTED` follow `VOLUME_LEVEL_CHANGED`/`MUTE_CHANGED`; the proxy's
+      `OUTPUT_*_VOLUME_LEVEL` variables stay 0 even with `OUTPUT` set. Open.
 - [x] **CERS registration — confirmed working live.** Root cause of every
       prior failure: `driver/src/06_cers.lua` was building the CERS device ID
       as `Control4:<mac>`, an arbitrary string we invented. The
