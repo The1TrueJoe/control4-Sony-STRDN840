@@ -114,8 +114,8 @@ local AVT_URI_TO_INPUT = {
 	['file://USB'] = 'USB',
 	['file://BT'] = 'BLUETOOTH',
 	['file://MusicServices'] = 'SEN',
-	-- empty CurrentURI is HOME NETWORK sitting idle (measured live)
-	[''] = 'HOME NETWORK',
+	-- An empty URI is idle HOME NETWORK or standby; they read the same, so it
+	-- names no input (and counts as off, see GetPowerStatus).
 	-- 'file://AudioIn' is intentionally absent: it means "a physical input",
 	-- and the specific one comes from <dc:title>.
 }

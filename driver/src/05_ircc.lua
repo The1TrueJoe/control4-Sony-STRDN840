@@ -55,24 +55,22 @@ local function RememberPower(isOn)
 	SafeCall(function() C4:PersistSetValue('IR_POWER', isOn and 'on' or 'off') end)
 end
 
--- CurrentStatus meaning is not fully confirmed yet (see PROTOCOL.md "Open
--- questions"). 801 has been observed live while the receiver was powered on;
--- everything else is treated as OFF/standby/unknown until verified.
+-- Power comes from AVTransport, not IRCC X_GetStatus: X_GetStatus answers
+-- 801 both on and in network standby (seen live 2026-12-01). In standby the
+-- renderer is empty (no TrackURI, NO_MEDIA_PRESENT); on, it names the source
+-- (file://AudioIn, file://FM, ...). Idle HOME NETWORK also reads empty, so it
+-- counts as off; see PROTOCOL.md "Power status". No answer at all is off too
+-- (Network Standby disabled), so ON still presses the toggle.
 local function GetPowerStatus(cb)
-	SoapCall(HTTP_PORT, IRCC_PATH, IRCC_SERVICE, 'X_GetStatus',
-		'<CategoryCode>' .. IRCC_CATEGORY_CODE .. '</CategoryCode>',
+	SoapCall(HTTP_PORT, AVTRANSPORT_PATH, AVTRANSPORT_SERVICE, 'GetPositionInfo',
+		'<InstanceID>0</InstanceID>',
 		function(ok, body, err)
 			if (not ok) then
-				-- Request failed outright -- most likely means the receiver is
-				-- fully powered down and its network interface is off too
-				-- (Network Standby disabled). Treat as OFF, not "unknown",
-				-- so the ON command path still fires the power-toggle IRCC.
 				if (cb) then cb(false, err) end
 				return
 			end
-			local status = ExtractXmlTag(body, 'CurrentStatus')
-			local isOn = (status == '801')
-			if (cb) then cb(isOn, nil) end
+			local uri = ExtractXmlTag(body, 'TrackURI') or ''
+			if (cb) then cb(uri ~= '', nil) end
 		end)
 end
 

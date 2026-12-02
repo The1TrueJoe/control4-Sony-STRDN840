@@ -144,12 +144,14 @@ def soap_volume(level):
 
 # 1. Startup: polls once (not once per property), subscribes to GENA.
 h.init()
-h.run(6, lambda: h.properties.get("Current Input") and any("SID=uuid" in p for p in h.prints))
+h.run(6, lambda: (h.properties.get("Current Input") or h.properties.get("Power Status") == "Off") and any("SID=uuid" in p for p in h.prints))
 check("power status read", h.properties.get("Power Status") in ("On", "Off"), h.properties.get("Power Status"))
-check("current input read", bool(h.properties.get("Current Input")), h.properties.get("Current Input"))
+# In standby the renderer names no input, so there is nothing to read.
+check("current input read (or standby)", bool(h.properties.get("Current Input")) or h.properties.get("Power Status") == "Off", h.properties.get("Current Input"))
 check("GENA subscribed", any("SID=uuid" in p for p in h.prints))
-startup_status = sum(1 for m, u in calls if "IRCC" in u)
-check("startup polls once", startup_status == 1, f"{startup_status} X_GetStatus calls")
+# One GetPositionInfo for power, one for the input; X_GetStatus isn't used (801 on and off).
+startup_status = sum(1 for m, u in calls if "AVTransport" in u)
+check("startup polls once", startup_status == 2 and not any("IRCC" in u for _, u in calls), f"{startup_status} AVTransport calls")
 cur = h.properties.get("Current Input")
 
 # 2. Volume change from outside the driver arrives by GENA push.
@@ -246,8 +248,11 @@ check(f"Network + IR: SET_INPUT {target} is one discrete IR press (live input {l
       sent == [("pulse", "INPUT_DVD" if target == 1001 else "INPUT_BD")], str(sent))
 n0 = len(calls)
 sent = ir("ON", wait=2)
-check("Network + IR: ON reads power over the network first", any("IRCC" in u for _, u in calls[n0:]))
-check("Network + IR: no toggle when already on", sent == [] if h.properties.get("Power Status") == "On" else True, str(sent))
+check("Network + IR: ON reads power over the network first", any("AVTransport" in u for _, u in calls[n0:]))
+if h.properties.get("Power Status") == "On":
+    check("Network + IR: no toggle when already on", sent == [], str(sent))
+else:
+    check("Network + IR: ON from standby presses the toggle", sent == [("pulse", "POWER_TOGGLE")], str(sent))
 h.set_property("Control Method", "Network")
 h.run(1)
 
