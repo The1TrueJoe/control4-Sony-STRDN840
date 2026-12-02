@@ -2,7 +2,8 @@
 -- All shared module-level variables are declared here so every subsequent
 -- source file can reference them after concatenation.
 
-local DRIVER_VERSION = '2.0.0'
+-- driver.xml's <version>, which the build stamps with the commit count.
+local DRIVER_VERSION = tostring(C4.GetDriverConfigInfo and C4:GetDriverConfigInfo('version') or '?')
 local LOG_PREFIX = '[Sony STR-DN840] '
 
 -- Proxy binding IDs. Tuner and the two streaming sources (AirPlay,

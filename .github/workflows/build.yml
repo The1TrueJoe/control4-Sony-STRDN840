@@ -17,6 +17,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # full history: the version is the commit count
+          fetch-depth: 0
 
       - name: Install Lua (syntax validation)
         run: sudo apt-get install -y lua5.3 && sudo ln -sf /usr/bin/luac5.3 /usr/local/bin/luac
