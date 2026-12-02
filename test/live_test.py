@@ -171,7 +171,7 @@ soap_volume(target)
 h.run(4, lambda: any(int(p.get("LEVEL", -1)) == target for p in notifies("VOLUME_LEVEL_CHANGED")[before:]))
 got = [p for p in notifies("VOLUME_LEVEL_CHANGED")[before:]]
 check("external volume change pushed via GENA", any(int(p.get("LEVEL", -1)) == target for p in got), str(got[-1:] or "nothing"))
-check("volume notify names the audio output", all(int(p.get("OUTPUT", 0)) == 4000 for p in got), str(got[-1:]))
+check("volume notify names the audio and room outputs", {int(p.get("OUTPUT", 0)) for p in got} == {4000, 7000}, str(got[-2:]))
 check("GENA callback connection closed", not conns)
 soap_volume(vol0)
 h.run(2)
@@ -180,11 +180,11 @@ h.run(2)
 def select(binding):
     ircc_sent.clear(); n0 = len(notifies("INPUT_OUTPUT_CHANGED"))
     h.proxy("SET_INPUT", INPUT=binding, OUTPUT=4000)
-    h.run(8, lambda: len(notifies("INPUT_OUTPUT_CHANGED")) > n0)
+    h.run(8, lambda: len(notifies("INPUT_OUTPUT_CHANGED")) > n0 + 1)
     new = notifies("INPUT_OUTPUT_CHANGED")[n0:]
     if args.verbose:
         print("   presses:", "".join("+" if c == "AAAAAgAAALAAAABpAQ==" else "-" if c == "AAAAAgAAALAAAABqAQ==" else "?" for c in ircc_sent))
-    return list(ircc_sent), (new[-1] if new else None)
+    return list(ircc_sent), new
 order = ['BD', 'DVD', 'GAME', 'SAT/CATV', 'VIDEO', 'TV', 'SA-CD/CD', 'FM', 'AM', 'USB', 'BLUETOOTH', 'HOME NETWORK', 'SEN']
 def expected(frm, to):
     i, j = order.index(frm), order.index(to); n = len(order)
@@ -194,11 +194,11 @@ for binding, name in ((3009, "FM"), (3011, "BLUETOOTH"), (1001, "DVD")):
     if cur in order:
         want = 0 if (name == "FM" and cur == "AM") else expected(cur, name)
         check(f"SET_INPUT {binding} -> {name}: {want} presses from {cur}", len(sent) == want, f"{len(sent)} sent")
-    check(f"SET_INPUT {binding} reports InputBindingID {binding}", note is not None and int(note["InputBindingID"]) == binding, str(note))
+    check(f"SET_INPUT {binding} reports INPUT {binding} on its output and the room", {(int(n["INPUT"]), int(n["OUTPUT"])) for n in note} >= {(binding, 2000 if binding < 3000 else 4000), (binding, 7000)}, str(note))
     h.run(0.5)
 sent, note = select(3010)
 check("SET_INPUT 3010 (AirPlay) presses nothing", sent == [], str(sent))
-check("SET_INPUT 3010 reports 3010 on the audio output", note and int(note["InputBindingID"]) == 3010 and int(note["OutputBindingID"]) == 4000, str(note))
+check("SET_INPUT 3010 reports 3010 on the audio output", any(int(n["INPUT"]) == 3010 and int(n["OUTPUT"]) == 4000 for n in note), str(note))
 
 # 4. Control Method "IR": everything out of the emitter on binding 1, nothing on the network.
 h.set_property("Control Method", "IR")
@@ -219,7 +219,7 @@ check("IR: SET_INPUT DVD again sends nothing", ir("SET_INPUT", INPUT=1001) == []
 check("IR: tuner via its hidden input", ir("SET_INPUT", INPUT=3009) == [("pulse", "INPUT_TUNER")])
 bt = ir("SET_INPUT", INPUT=3011, wait=4.5)
 check("IR: Bluetooth = nearest discrete input (BD), then 3 steps back", bt == [("pulse", "INPUT_BD")] + [("pulse", "FUNCTION_MINUS")] * 3, str(bt))
-check("IR: Bluetooth reported", int(notifies("INPUT_OUTPUT_CHANGED")[-1]["InputBindingID"]) == 3011)
+check("IR: Bluetooth reported", int(notifies("INPUT_OUTPUT_CHANGED")[-1]["INPUT"]) == 3011)
 check("IR: volume pulse", ir("PULSE_VOL_UP") == [("pulse", "VOLUME_UP")])
 ramp = ir("START_VOL_DOWN") + ir("STOP_VOL_DOWN")
 check("IR: volume ramp holds and releases the same code", ramp == [("start", "VOLUME_DOWN"), ("stop", "VOLUME_DOWN")], str(ramp))

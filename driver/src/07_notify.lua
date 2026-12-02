@@ -10,14 +10,36 @@ local function NotifyPowerChanged(isOn)
 	C4:SendToProxy(BINDING_RECEIVER, isOn and 'ON' or 'OFF', {}, 'NOTIFY')
 end
 
+-- The receiver proxy keys these by output (seen live: Director's own SET_INPUT
+-- carries INPUT and OUTPUT, for 2000 and 7000), so volume, mute and input are
+-- reported on every output they apply to, with the proxy's own key names.
+local VOLUME_OUTPUTS = { OUTPUT_AUDIO_BINDING_ID, OUTPUT_ROOM_BINDING_ID }
+
 local function NotifyVolumeChanged(level)
 	DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' VOLUME_LEVEL_CHANGED LEVEL=' .. tostring(level))
-	C4:SendToProxy(BINDING_RECEIVER, 'VOLUME_LEVEL_CHANGED', { LEVEL = level, OUTPUT = OUTPUT_AUDIO_BINDING_ID }, 'NOTIFY')
+	for _, out in ipairs(VOLUME_OUTPUTS) do
+		C4:SendToProxy(BINDING_RECEIVER, 'VOLUME_LEVEL_CHANGED', { LEVEL = level, OUTPUT = out }, 'NOTIFY')
+	end
 end
 
 local function NotifyMuteChanged(muteOn)
 	DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' MUTE_CHANGED MUTE=' .. tostring(muteOn))
-	C4:SendToProxy(BINDING_RECEIVER, 'MUTE_CHANGED', { MUTE = muteOn }, 'NOTIFY')
+	for _, out in ipairs(VOLUME_OUTPUTS) do
+		C4:SendToProxy(BINDING_RECEIVER, 'MUTE_CHANGED', { MUTE = muteOn, OUTPUT = out }, 'NOTIFY')
+	end
+end
+
+-- The outputs an input feeds: video inputs (1xxx) the video out, audio inputs
+-- (3xxx) the audio out, and both the room end-point.
+local function OutputsFor(bindingId)
+	return { (bindingId < 3000) and OUTPUT_VIDEO_BINDING_ID or OUTPUT_AUDIO_BINDING_ID, OUTPUT_ROOM_BINDING_ID }
+end
+
+local function NotifyInputBinding(bindingId, outputs)
+	for _, out in ipairs(outputs or OutputsFor(bindingId)) do
+		DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' INPUT_OUTPUT_CHANGED INPUT=' .. bindingId .. ' OUTPUT=' .. out)
+		C4:SendToProxy(BINDING_RECEIVER, 'INPUT_OUTPUT_CHANGED', { INPUT = bindingId, OUTPUT = out }, 'NOTIFY')
+	end
 end
 
 local function NotifyInputChanged(inputName)
@@ -26,8 +48,5 @@ local function NotifyInputChanged(inputName)
 		DebugLog('NotifyInputChanged: "' .. tostring(inputName) .. '" has no known binding id, not sent')
 		return
 	end
-	-- Video inputs are 1000-1099, audio inputs 3000-3099 (receiver proxy docs).
-	local outputId = (bindingId < 3000) and OUTPUT_VIDEO_BINDING_ID or OUTPUT_AUDIO_BINDING_ID
-	DebugLog('SendToProxy ' .. BINDING_RECEIVER .. ' INPUT_OUTPUT_CHANGED InputBindingID=' .. bindingId .. ' OutputBindingID=' .. outputId)
-	C4:SendToProxy(BINDING_RECEIVER, 'INPUT_OUTPUT_CHANGED', { InputBindingID = bindingId, OutputBindingID = outputId }, 'NOTIFY')
+	NotifyInputBinding(bindingId)
 end

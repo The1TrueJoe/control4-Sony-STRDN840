@@ -16,6 +16,8 @@ local BINDING_AIRPLAY = 5003
 local BINDING_BLUETOOTH = 5004
 local OUTPUT_VIDEO_BINDING_ID = 2000
 local OUTPUT_AUDIO_BINDING_ID = 4000
+-- The room end-point (Main Zone Room Selection): Director selects inputs and reads volume on it too.
+local OUTPUT_ROOM_BINDING_ID = 7000
 
 -- Hidden receiver inputs fed by the Tuner/AirPlay/Bluetooth proxies'
 -- idautobind outputs (driver.xml). Selecting one of those sources in a room

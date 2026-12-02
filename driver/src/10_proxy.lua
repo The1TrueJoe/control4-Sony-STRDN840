@@ -43,14 +43,15 @@ local function HandleSetInput(tParams)
 		DumpParams(tParams)
 		return
 	end
+	-- Director names the output it's routing (2000, 4000 or the room's 7000).
+	local output = tonumber(NormalizeParams(tParams)['OUTPUT'])
 	StepToInput(inputName, function(ok, err)
 		if (ok) then
 			-- Report the binding Director asked for: 'TUNER' and 'AirPlay'
 			-- have no INPUT_NAME_TO_BINDING entry of their own.
-			C4:SendToProxy(BINDING_RECEIVER, 'INPUT_OUTPUT_CHANGED', {
-				InputBindingID = bindingId,
-				OutputBindingID = (bindingId < 3000) and OUTPUT_VIDEO_BINDING_ID or OUTPUT_AUDIO_BINDING_ID,
-			}, 'NOTIFY')
+			local outputs = OutputsFor(bindingId)
+			if (output and output ~= outputs[1] and output ~= outputs[2]) then table.insert(outputs, output) end
+			NotifyInputBinding(bindingId, outputs)
 		else
 			Log('SET_INPUT ' .. tostring(inputName) .. ' failed: ' .. tostring(err))
 		end
@@ -228,8 +229,20 @@ function ReceivedFromProxy(idBinding, strCommand, tParams)
 		StartVolumeRamp(-VOLUME_STEP)
 	elseif (strCommand == 'STOP_VOL_UP' or strCommand == 'STOP_VOL_DOWN') then
 		StopVolumeRamp()
-	elseif (strCommand == 'SET_INPUT' or strCommand == 'SET_OUTPUT_INPUT' or strCommand == 'CONNECT_OUTPUT') then
+	elseif (strCommand == 'SET_INPUT' or strCommand == 'SET_OUTPUT_INPUT') then
 		HandleSetInput(tParams)
+	elseif (strCommand == 'CONNECT_OUTPUT' or strCommand == 'DISCONNECT_OUTPUT') then
+		-- One zone, always connected: nothing to switch. Director follows with SET_INPUT.
+		DebugLog(strCommand .. ': single-zone receiver, nothing to do')
+	elseif (strCommand == 'GET_IS_MUTED' or strCommand == 'GET_VOLUME_LEVEL') then
+		-- Director asking for the current state: answer with the notification.
+		if (CONTROL_METHOD == 'IR') then
+			if (LAST_KNOWN_MUTE ~= nil and strCommand == 'GET_IS_MUTED') then NotifyMuteChanged(LAST_KNOWN_MUTE) end
+		elseif (strCommand == 'GET_IS_MUTED') then
+			GetMute(function(muteOn) if (muteOn ~= nil) then LAST_KNOWN_MUTE = muteOn; NotifyMuteChanged(muteOn) end end)
+		else
+			GetVolume(function(vol) if (vol ~= nil) then LAST_KNOWN_VOLUME = vol; NotifyVolumeChanged(vol) end end)
+		end
 	elseif (strCommand == 'PURE_DIRECT' or strCommand == 'DISCRETE_ON_SURROUND') then
 		SendButton('PURE_DIRECT')
 	else
